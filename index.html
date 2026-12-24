@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Mappa impegni</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#1F1D2A">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mappa">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="icona.png">
+<link rel="icon" href="icona.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--dark:#1F1D2A;--well:#343144;--ink:#fff;--gray:#C2C0CC;--pink:#FF6B9D;--black:#0F0E15;
+  --t:max(12px,env(safe-area-inset-top));--b:max(12px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden;background:#D3D4D9;color:var(--ink);font:500 18px/1.25 "Barlow Condensed","Arial Narrow",system-ui,sans-serif}
+#map{position:fixed;inset:0}
+button,input,select{font:inherit;color:inherit}
+button{border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+[hidden]{display:none!important}
+svg.i{width:20px;height:20px;fill:currentColor;flex:none}
+
+#legend{position:fixed;left:12px;top:var(--t);width:188px;background:var(--dark);border-radius:6px;overflow:hidden}
+#legend button{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 14px;background:none;font-weight:600;font-size:19px;text-align:left}
+#legend button b{margin-left:auto;color:var(--pink);font-weight:700}
+#legend button[aria-pressed=false]{color:#8B889A;text-decoration:line-through}
+#legend button[aria-pressed=false] b{color:inherit}
+#add{position:fixed;right:12px;top:var(--t);width:48px;height:48px;display:grid;place-items:center;background:var(--pink);color:var(--dark);border-radius:6px}
+
+.pin{width:44px;height:52px;padding:0;background:none;position:relative}
+.pin svg.drop{position:absolute;inset:0;width:44px;height:52px;overflow:visible;filter:drop-shadow(0 2px 2px #0005)}
+.pin svg.i{position:absolute;left:12px;top:11px}
+.pin.main{color:var(--dark)}.pin.main .drop{fill:var(--pink);stroke:var(--dark)}
+.pin.side{color:var(--pink)}.pin.side .drop{fill:var(--black);stroke:#fff}
+.pin.past{opacity:.5!important}
+.pin.on{z-index:3}.pin.on .drop{stroke:#fff;stroke-width:4}
+
+#sheet{position:fixed;left:0;right:0;bottom:0;background:var(--dark);padding:10px 0 var(--b);max-width:560px;margin:auto;border-radius:12px 12px 0 0}
+#days{display:flex;gap:8px;overflow-x:auto;padding:0 12px 10px;scrollbar-width:none}
+#days button{flex:none;height:40px;padding:0 14px;background:var(--well);border-radius:6px;font-weight:600}
+#days button[aria-pressed=true]{background:var(--pink);color:var(--dark)}
+#card{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:4px;align-items:center;padding:0 8px}
+#card>button{height:56px;background:none;font-size:30px;line-height:1}
+#card>button:disabled{opacity:.3}
+#card h1{font-size:26px;line-height:1.1;margin:0;font-weight:700;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#card p{margin:2px 0 0;color:var(--gray)}#card p b{color:var(--pink);font-weight:700}
+#go{display:flex;gap:8px;padding:10px 12px 0}
+#go a,#go button,form button{flex:1;height:46px;display:grid;place-items:center;border-radius:6px;background:var(--well);color:var(--ink);text-decoration:none;font-weight:600}
+#go a:first-child,form button[type=submit]{background:var(--pink);color:var(--dark)}
+#go button{flex:0 0 46px}
+#none{padding:4px 16px 6px;margin:0}
+
+#aim{position:fixed;width:56px;height:56px;margin:-28px;pointer-events:none;fill:none;stroke:var(--dark);stroke-width:4}
+form{padding:4px 14px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+form>p{grid-column:1/-1;margin:0;color:var(--gray)}
+label{display:grid;gap:3px;color:var(--gray);font-size:16px}.w{grid-column:1/-1}
+input,select{height:44px;width:100%;min-width:0;padding:0 10px;border:0;border-radius:6px;background:var(--well);color:var(--ink);font-size:18px;-webkit-appearance:none;appearance:none}
+label.c{display:flex;align-self:end;height:44px;align-items:center;gap:10px;color:var(--ink);font-size:18px}
+.c input{width:26px;height:26px;padding:0;display:grid;place-items:center}
+.c input:checked{background:var(--pink)}.c input:checked::after{content:"";width:12px;height:6px;border:solid var(--dark);border-width:0 0 3px 3px;transform:rotate(-45deg) translate(1px,-2px)}
+#msg{position:fixed;left:12px;right:12px;top:calc(var(--t) + 110px);max-width:420px;padding:12px 14px;background:var(--dark);border-radius:6px}
+.maplibregl-ctrl-bottom-right,.maplibregl-ctrl-bottom-left{bottom:var(--sheet,170px)}
+.maplibregl-ctrl-attrib{font:13px/1.4 system-ui,sans-serif;color:#222}
+.maplibregl-ctrl-attrib a{color:#222}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="legend">
+  <button data-g="main" aria-pressed="true"><svg class="i" viewBox="0 0 256 256"><path d="M234.29,114.85l-45,38.83L203,211.75a16.4,16.4,0,0,1-24.5,17.82L128,198.49,77.47,229.57A16.4,16.4,0,0,1,53,211.75l13.76-58.07-45-38.83A16.46,16.46,0,0,1,31.08,86l59-4.76,22.76-55.08a16.36,16.36,0,0,1,30.27,0l22.75,55.08,59,4.76a16.46,16.46,0,0,1,9.37,28.86Z"/></svg>Principali<b></b></button>
+  <button data-g="side" aria-pressed="true"><svg class="i" viewBox="0 0 256 256"><path d="M232,56V176a8,8,0,0,1-2.76,6c-15.28,13.23-29.89,18-43.82,18-18.91,0-36.57-8.74-53-16.85C105.87,170,82.79,158.61,56,179.77V224a8,8,0,0,1-16,0V56a8,8,0,0,1,2.77-6h0c36-31.18,68.31-15.21,96.79-1.12C167,62.46,190.79,74.2,218.76,50A8,8,0,0,1,232,56Z"/></svg>Secondari<b></b></button>
+</div>
+<button id="add" aria-label="Aggiungi un impegno"><svg class="i" viewBox="0 0 256 256" style="width:26px;height:26px"><path d="M228 128a12 12 0 0 1-12 12h-76v76a12 12 0 0 1-24 0v-76H40a12 12 0 0 1 0-24h76V40a12 12 0 0 1 24 0v76h76a12 12 0 0 1 12 12Z"/></svg></button>
+<svg id="aim" viewBox="0 0 56 56" hidden><circle cx="28" cy="28" r="19" stroke="#fff" stroke-width="8"/><circle cx="28" cy="28" r="19" stroke-dasharray="20 9.85" stroke-dashoffset="10"/><circle cx="28" cy="28" r="1.5"/></svg>
+<div id="msg" role="status" hidden></div>
+<section id="sheet">
+  <div id="view">
+    <div id="days"></div>
+    <div id="card">
+      <button id="prev" aria-label="Impegno precedente">‹</button>
+      <div><h1></h1><p></p></div>
+      <button id="next" aria-label="Impegno successivo">›</button>
+    </div>
+    <div id="go"><a id="apple" target="_blank" rel="noopener">Indicazioni</a><a id="google" target="_blank" rel="noopener">Google Maps</a><button id="del" aria-label="Elimina questo impegno"><svg class="i" viewBox="0 0 256 256"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z"/></svg></button></div>
+    <p id="none" hidden></p>
+  </div>
+  <form id="form" hidden>
+    <p>Sposta la mappa: il mirino segna il punto.</p>
+    <label class="w" for="f-title">Impegno<input id="f-title" required maxlength="60" autocomplete="off"></label>
+    <label class="w" for="f-start">Quando<input id="f-start" type="datetime-local" required></label>
+    <label class="w" for="f-place">Luogo<input id="f-place" maxlength="60" autocomplete="off"></label>
+    <label for="f-kind">Tipo<select id="f-kind"></select></label>
+    <label class="c" for="f-main"><input id="f-main" type="checkbox">Principale</label>
+    <button type="button" id="cancel">Annulla</button><button type="submit">Salva</button>
+  </form>
+</section>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KINDS = {lavoro:["Lavoro","M152,112a8,8,0,0,1-8,8H112a8,8,0,0,1,0-16h32A8,8,0,0,1,152,112Zm80-40V200a16,16,0,0,1-16,16H40a16,16,0,0,1-16-16V72A16,16,0,0,1,40,56H80V48a24,24,0,0,1,24-24h48a24,24,0,0,1,24,24v8h40A16,16,0,0,1,232,72ZM96,56h64V48a8,8,0,0,0-8-8H104a8,8,0,0,0-8,8Zm120,57.61V72H40v41.61A184,184,0,0,0,128,136,184,184,0,0,0,216,113.61Z"],cibo:["Cibo","M216,40V224a8,8,0,0,1-16,0V176H152a8,8,0,0,1-8-8,268.75,268.75,0,0,1,7.22-56.88c9.78-40.49,28.32-67.63,53.63-78.47A8,8,0,0,1,216,40Zm-96.11-1.31a8,8,0,1,0-15.78,2.63L111.89,88H88V40a8,8,0,0,0-16,0V88H48.11l7.78-46.68a8,8,0,1,0-15.78-2.63l-8,48A8.17,8.17,0,0,0,32,88a48.07,48.07,0,0,0,40,47.32V224a8,8,0,0,0,16,0V135.32A48.07,48.07,0,0,0,128,88a8.17,8.17,0,0,0-.11-1.31Z"],sport:["Sport","M200,64V192a16,16,0,0,1-16,16H168a16,16,0,0,1-16-16V136H104v56a16,16,0,0,1-16,16H72a16,16,0,0,1-16-16V64A16,16,0,0,1,72,48H88a16,16,0,0,1,16,16v56h48V64a16,16,0,0,1,16-16h16A16,16,0,0,1,200,64ZM36,72H32A16,16,0,0,0,16,88v32H8.27A8.18,8.18,0,0,0,0,127.47,8,8,0,0,0,8,136h8v32a16,16,0,0,0,16,16h4a4,4,0,0,0,4-4V76A4,4,0,0,0,36,72Zm220,55.47a8.18,8.18,0,0,0-8.25-7.47H240V88a16,16,0,0,0-16-16h-4a4,4,0,0,0-4,4V180a4,4,0,0,0,4,4h4a16,16,0,0,0,16-16V136h8A8,8,0,0,0,256,127.47Z"],salute:["Salute","M240,102c0,70-103.79,126.66-108.21,129a8,8,0,0,1-7.58,0C119.79,228.66,16,172,16,102A62.07,62.07,0,0,1,78,40c20.65,0,38.73,8.88,50,23.89C139.27,48.88,157.35,40,178,40A62.07,62.07,0,0,1,240,102Z"],viaggio:["Viaggio","M184,24H72A32,32,0,0,0,40,56V184a32,32,0,0,0,32,32h8L65.6,235.2a8,8,0,1,0,12.8,9.6L100,216h56l21.6,28.8a8,8,0,1,0,12.8-9.6L176,216h8a32,32,0,0,0,32-32V56A32,32,0,0,0,184,24ZM84,184a12,12,0,1,1,12-12A12,12,0,0,1,84,184Zm36-64H56V80h64Zm52,64a12,12,0,1,1,12-12A12,12,0,0,1,172,184Zm28-64H136V80h64Z"],amici:["Amici","M164.47,195.63a8,8,0,0,1-6.7,12.37H10.23a8,8,0,0,1-6.7-12.37,95.83,95.83,0,0,1,47.22-37.71,60,60,0,1,1,66.5,0A95.83,95.83,0,0,1,164.47,195.63Zm87.91-.15a95.87,95.87,0,0,0-47.13-37.56A60,60,0,0,0,144.7,54.59a4,4,0,0,0-1.33,6A75.83,75.83,0,0,1,147,150.53a4,4,0,0,0,1.07,5.53,112.32,112.32,0,0,1,29.85,30.83,23.92,23.92,0,0,1,3.65,16.47,4,4,0,0,0,3.95,4.64h60.3a8,8,0,0,0,7.73-5.93A8.22,8.22,0,0,0,252.38,195.48Z"],acquisti:["Acquisti","M216,72H180.92c.39-.33.79-.65,1.17-1A29.53,29.53,0,0,0,192,49.57,32.62,32.62,0,0,0,158.44,16,29.53,29.53,0,0,0,137,25.91a54.94,54.94,0,0,0-9,14.48,54.94,54.94,0,0,0-9-14.48A29.53,29.53,0,0,0,97.56,16,32.62,32.62,0,0,0,64,49.57,29.53,29.53,0,0,0,73.91,71c.38.33.78.65,1.17,1H40A16,16,0,0,0,24,88v32a16,16,0,0,0,16,16v64a16,16,0,0,0,16,16h60a4,4,0,0,0,4-4V120H40V88h80v32h16V88h80v32H136v92a4,4,0,0,0,4,4h60a16,16,0,0,0,16-16V136a16,16,0,0,0,16-16V88A16,16,0,0,0,216,72ZM84.51,59a13.69,13.69,0,0,1-4.5-10A16.62,16.62,0,0,1,96.59,32h.49a13.69,13.69,0,0,1,10,4.5c8.39,9.48,11.35,25.2,12.39,34.92C109.71,70.39,94,67.43,84.51,59Zm87,0c-9.49,8.4-25.24,11.36-35,12.4C137.7,60.89,141,45.5,149,36.51a13.69,13.69,0,0,1,10-4.5h.49A16.62,16.62,0,0,1,176,49.08,13.69,13.69,0,0,1,171.49,59Z"],svago:["Svago","M210.3,56.34l-80-24A8,8,0,0,0,120,40V148.26A48,48,0,1,0,136,184V98.75l69.7,20.91A8,8,0,0,0,216,112V64A8,8,0,0,0,210.3,56.34Z"],studio:["Studio","M240,56V200a8,8,0,0,1-8,8H160a24,24,0,0,0-24,23.94,7.9,7.9,0,0,1-5.12,7.55A8,8,0,0,1,120,232a24,24,0,0,0-24-24H24a8,8,0,0,1-8-8V56a8,8,0,0,1,8-8H88a32,32,0,0,1,32,32v87.73a8.17,8.17,0,0,0,7.47,8.25,8,8,0,0,0,8.53-8V80a32,32,0,0,1,32-32h64A8,8,0,0,1,240,56Z"],casa:["Casa","M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"],altro:["Altro","M128,16a88.1,88.1,0,0,0-88,88c0,75.3,80,132.17,83.41,134.55a8,8,0,0,0,9.18,0C136,236.17,216,179.3,216,104A88.1,88.1,0,0,0,128,16Zm0,56a32,32,0,1,1-32,32A32,32,0,0,1,128,72Z"]};
+
+/* ---- Impegni ----
+   Dal widget arrivano nell'indirizzo, dopo #e= (quella parte non viene mai inviata al sito):
+   una lista di [titolo, tipo, principale 0/1, inizio, minuti, luogo, citta, lat, lon].
+   Quelli aggiunti qui con + restano solo su questo telefono. */
+const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true } catch { return false } };
+const clean = a => {
+  if (!Array.isArray(a)) return null;
+  const [title, kind, main, start, minutes, place, city, lat, lon] = a;
+  if (!title || !Number.isFinite(+lat) || !Number.isFinite(+lon) || Math.abs(lat) > 85 || Math.abs(lon) > 180 || isNaN(new Date(start))) return null;
+  return {title:String(title), kind:Object.hasOwn(KINDS, kind) ? kind : "altro", main:!!+main, start:String(start), minutes:+minutes || 60, place:String(place || ""), city:String(city || ""), lat:+lat, lon:+lon, raw:a};
+};
+let mine = read("mappa.miei", []), widget = [], focus = 0, events = [], day = "all", cur = null;
+const show = {main:true, side:true};
+const fromHash = () => {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (p.has("e")) try { const l = JSON.parse(p.get("e")); if (Array.isArray(l)) { save("mappa.widget", l); focus = +p.get("i") || 0; widget = l; return true } } catch {}
+  widget = read("mappa.widget", []); return false;
+};
+const at = e => new Date(e.start).getTime(), over = e => at(e) + e.minutes * 60000 <= Date.now();
+const key = d => d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate();
+const dayKey = e => key(new Date(e.start));
+const dayName = e => { const d = new Date(e.start), t = new Date(), m = new Date(); m.setDate(m.getDate() + 1);
+  return key(d) === key(t) ? "Oggi" : key(d) === key(m) ? "Domani" : d.toLocaleDateString("it-IT", {weekday:"short", day:"numeric", month:"short"}).replace(/^./, c => c.toUpperCase()) };
+const collect = () => {
+  const t = key(new Date());
+  events = [...(Array.isArray(widget) ? widget : []).map(clean), ...(Array.isArray(mine) ? mine : []).map(a => { const e = clean(a); if (e) e.own = true; return e })]
+    .filter(e => e && dayKey(e) >= t).sort((a, b) => at(a) - at(b));
+};
+const visible = () => events.filter(e => show[e.main ? "main" : "side"] && (day === "all" || dayKey(e) === day));
+
+/* ---- Stile della mappa ---- */
+const w = (...s) => ["interpolate", ["exponential", 1.4], ["zoom"], ...s];
+const road = (id, classes, color, width, minzoom = 0, extra = {}) => ({id, type:"line", source:"m", "source-layer":"transportation", minzoom,
+  filter:["all", ["==", ["geometry-type"], "LineString"], ["in", ["get", "class"], ["literal", classes]]], layout:{"line-cap":"round", "line-join":"round"}, paint:{"line-color":color, "line-width":width, ...extra}});
+const name = ["coalesce", ["get", "name:it"], ["get", "name:latin"], ["get", "name"]];
+const place = (id, classes, size, minzoom, maxzoom, font = "Noto Sans Bold") => ({id, type:"symbol", source:"m", "source-layer":"place", minzoom, maxzoom, filter:["in", ["get", "class"], ["literal", classes]],
+  layout:{"text-field":name, "text-font":[font], "text-size":size, "text-max-width":8, "symbol-sort-key":["coalesce", ["get", "rank"], 99]}, paint:{"text-color":"#fff", "text-halo-color":"#62616D", "text-halo-width":1.4}});
+const big = ["primary", "trunk"], mid = ["secondary", "tertiary"];
+const style = {version:8, glyphs:"https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  sources:{m:{type:"vector", url:"https://tiles.openfreemap.org/planet"}},
+  layers:[
+    {id:"land", type:"background", paint:{"background-color":"#D3D4D9"}},
+    {id:"green", type:"fill", source:"m", "source-layer":"landcover", filter:["in", ["get", "class"], ["literal", ["wood", "grass"]]], paint:{"fill-color":"#C6CDC6", "fill-opacity":.7}},
+    {id:"sand", type:"fill", source:"m", "source-layer":"landcover", filter:["==", ["get", "class"], "sand"], paint:{"fill-color":"#E3DDC8"}},
+    {id:"water", type:"fill", source:"m", "source-layer":"water", filter:["!=", ["get", "brunnel"], "tunnel"], paint:{"fill-color":"#2C8FC6"}},
+    {id:"shore", type:"line", source:"m", "source-layer":"water", minzoom:9, filter:["!=", ["get", "brunnel"], "tunnel"], paint:{"line-color":"#6FC3E6", "line-width":w(9, .6, 15, 3), "line-blur":1}},
+    {id:"river", type:"line", source:"m", "source-layer":"waterway", minzoom:8, filter:["!=", ["get", "brunnel"], "tunnel"], paint:{"line-color":"#2C8FC6", "line-width":w(8, .4, 14, 2, 18, 8)}},
+    {id:"building", type:"fill", source:"m", "source-layer":"building", minzoom:14, paint:{"fill-color":"#C4C5CC", "fill-opacity":["interpolate", ["linear"], ["zoom"], 14, 0, 15, 1]}},
+    road("path", ["path", "pedestrian"], "#E2E3E8", w(14, .5, 18, 4), 14),
+    road("minor", ["minor", "service", "track"], "#E6E7EC", w(12, .4, 14, 2, 18, 14), 12),
+    road("rail", ["rail"], "#B4B4BF", w(10, .5, 16, 2), 10),
+    road("mid", mid, "#EEEEF1", w(9, .5, 14, 4, 18, 20), 9),
+    road("big-edge", big, "#C9C3AE", w(7, .8, 14, 7, 18, 28), 9),
+    road("big", big, "#EFE8CF", w(6, .5, 14, 5, 18, 24), 6),
+    road("motor-edge", ["motorway"], "#C7B98B", w(5, .8, 14, 9, 18, 32), 7),
+    road("motor", ["motorway"], "#F1E0A9", w(5, .6, 14, 7, 18, 28), 5),
+    {id:"border", type:"line", source:"m", "source-layer":"boundary", filter:["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]], paint:{"line-color":"#8E8D9B", "line-width":1.2, "line-dasharray":[3, 2]}},
+    {id:"street-name", type:"symbol", source:"m", "source-layer":"transportation_name", minzoom:14, layout:{"symbol-placement":"line", "text-field":name, "text-font":["Noto Sans Regular"], "text-size":12}, paint:{"text-color":"#53525E", "text-halo-color":"#ECECF0", "text-halo-width":1.4}},
+    {id:"sea-name", type:"symbol", source:"m", "source-layer":"water_name", filter:["==", ["geometry-type"], "Point"], layout:{"text-field":name, "text-font":["Noto Sans Italic"], "text-size":13, "text-max-width":7}, paint:{"text-color":"#E4F4FC", "text-halo-color":"#23749F", "text-halo-width":1}},
+    place("quarter", ["suburb", "quarter", "neighbourhood"], 13, 11.5, 17),
+    place("village", ["village", "hamlet"], 13, 10.5, 16),
+    place("town", ["town"], w(7, 12, 13, 17), 7, 15),
+    place("city", ["city"], w(4, 12, 12, 26), 4, 14),
+    place("country", ["country"], 15, 1, 6)
+  ]};
+
+/* ---- Mappa ---- */
+let map = null, markers = new Map();
+const say = t => { $("msg").textContent = t; $("msg").hidden = !t };
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const room = () => { const s = $("sheet").offsetHeight; document.documentElement.style.setProperty("--sheet", s + 4 + "px"); return {top:160, bottom:s + 30, left:50, right:50} };
+const icon = k => `<svg class="i" viewBox="0 0 256 256"><path d="${KINDS[k][1]}"/></svg>`;
+const DROP = '<svg class="drop" viewBox="0 0 44 52" stroke-width="2"><path d="M22 50 L10.5 37.2 A19.5 19.5 0 1 1 33.5 37.2 Z" stroke-linejoin="round"/></svg>';
+const drawPins = () => {
+  if (!map) return;
+  for (const m of markers.values()) m.remove(); markers = new Map();
+  for (const e of visible()) {
+    const el = document.createElement("button");
+    el.className = "pin " + (e.main ? "main" : "side") + (over(e) ? " past" : "") + (e === cur ? " on" : "");
+    el.innerHTML = DROP + icon(e.kind); el.setAttribute("aria-label", e.title + ", " + dayName(e));
+    el.addEventListener("click", ev => { ev.stopPropagation(); pick(e, true) });
+    markers.set(e, new maplibregl.Marker({element:el, anchor:"bottom"}).setLngLat([e.lon, e.lat]).addTo(map));
+  }
+};
+const fit = list => {
+  if (!map || !list.length) return;
+  const b = new maplibregl.LngLatBounds(); list.forEach(e => b.extend([e.lon, e.lat]));
+  map.fitBounds(b, {padding:room(), maxZoom:14.5, animate:!calm, duration:900});
+};
+const near = e => visible().filter(o => dayKey(o) === dayKey(e) && Math.hypot(o.lat - e.lat, o.lon - e.lon) < .4);
+const time = e => new Date(e.start).toLocaleTimeString("it-IT", {hour:"2-digit", minute:"2-digit"});
+const draw = () => {
+  if (!events.some(e => dayKey(e) === day)) day = "all";
+  const list = visible(), inDay = events.filter(e => day === "all" || dayKey(e) === day);
+  if (!list.includes(cur)) cur = list.find(e => !over(e)) ?? list[0] ?? null;
+  for (const b of $("legend").children) { const g = b.dataset.g; b.setAttribute("aria-pressed", show[g]); b.querySelector("b").textContent = inDay.filter(e => e.main === (g === "main")).length }
+  const days = [["all", "Tutti"], ...new Map(events.map(e => [dayKey(e), dayName(e)]))];
+  $("days").replaceChildren(...days.map(([k, n]) => { const b = document.createElement("button"); b.textContent = n; b.setAttribute("aria-pressed", k === day);
+    b.addEventListener("click", () => { day = k; cur = null; draw(); fit(visible()) }); return b }));
+  $("days").hidden = !events.length; $("card").hidden = $("go").hidden = !cur; $("none").hidden = !!cur;
+  $("none").textContent = events.length ? "Nessun impegno con questi filtri." : "Nessun impegno. Aprimi dal widget, oppure tocca + per aggiungerne uno.";
+  if (cur) {
+    const i = list.indexOf(cur), p = $("card").querySelector("p"), b = document.createElement("b");
+    $("card").querySelector("h1").textContent = cur.title;
+    b.textContent = dayName(cur) + " " + time(cur);
+    p.replaceChildren(b, [cur.place, cur.city].filter(Boolean).map(s => " · " + s).join(""));
+    $("prev").disabled = i <= 0; $("next").disabled = i >= list.length - 1;
+    const q = cur.lat + "," + cur.lon;
+    $("apple").href = "https://maps.apple.com/?daddr=" + q; $("google").href = "https://www.google.com/maps/search/?api=1&query=" + q;
+    $("del").hidden = !cur.own;
+  }
+  drawPins(); room();
+};
+const pick = (e, soft) => { cur = e; draw(); if (map) soft ? map.easeTo({center:[e.lon, e.lat], padding:room(), animate:!calm}) : map.flyTo({center:[e.lon, e.lat], zoom:Math.max(map.getZoom(), 13.5), padding:room(), animate:!calm, duration:1400}) };
+const step = n => { const l = visible(), e = l[l.indexOf(cur) + n]; if (e) pick(e) };
+$("prev").addEventListener("click", () => step(-1)); $("next").addEventListener("click", () => step(1));
+$("legend").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) { show[b.dataset.g] = !show[b.dataset.g]; draw() } });
+let armed = 0;
+$("del").addEventListener("click", () => {
+  if (Date.now() - armed > 4000) { armed = Date.now(); say("Tocca di nuovo il cestino per eliminare."); setTimeout(() => say(""), 4000); return }
+  armed = 0; mine = mine.filter(a => a !== cur.raw); save("mappa.miei", mine); say(""); cur = null; collect(); draw();
+});
+
+/* ---- Nuovo impegno ---- */
+for (const [k, [n]] of Object.entries(KINDS)) $("f-kind").add(new Option(n, k));
+const aim = () => { const r = $("map").getBoundingClientRect(); return {x:r.width / 2, y:Math.max(150, (r.height - $("sheet").offsetHeight) / 2 + 30)} };
+let point = null;
+const form = on => {
+  $("form").hidden = !on; $("view").hidden = on; $("add").hidden = $("legend").hidden = on; $("aim").toggleAttribute("hidden", !on); room();
+  if (on) { point = aim(); $("aim").style.left = point.x + "px"; $("aim").style.top = point.y + "px" }
+};
+$("add").addEventListener("click", () => {
+  if (!map) return; const d = new Date(Date.now() + 3600000), p = n => String(n).padStart(2, "0");
+  $("form").reset(); $("f-start").value = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:00`; form(true);
+});
+$("cancel").addEventListener("click", () => form(false));
+$("form").addEventListener("submit", ev => {
+  ev.preventDefault(); const title = $("f-title").value.trim(); if (!title) return;
+  const c = map.unproject([point.x, point.y]).wrap(), a = [title, $("f-kind").value, $("f-main").checked ? 1 : 0, $("f-start").value, 60, $("f-place").value.trim(), "", +c.lat.toFixed(5), +c.lng.toFixed(5)];
+  mine = [...mine, a]; const ok = save("mappa.miei", mine);
+  collect(); day = "all"; const e = events.find(e => e.raw === a); show[a[2] ? "main" : "side"] = true; form(false); if (e) pick(e, true); else draw();
+  say(!e ? "Salvato, ma la data è già passata: non compare in mappa." : ok ? "" : "Qui non riesco a salvare: sparirà alla chiusura."); if ($("msg").textContent) setTimeout(() => say(""), 5000);
+});
+
+/* ---- Avvio ---- */
+const start = () => { const fresh = fromHash(); collect(); day = "all";
+  const f = fresh ? clean(widget[focus]) : null; cur = f ? events.find(e => e.raw === widget[focus]) ?? null : null; draw(); if (cur) fit(near(cur)) };
+start();
+if (!window.maplibregl) say("La mappa non si è caricata. Controlla la connessione e riapri la pagina.");
+else try {
+  map = new maplibregl.Map({container:"map", style, center:[12.5, 42.3], zoom:4.6, attributionControl:false, dragRotate:false, pitchWithRotate:false, maxPitch:0});
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.AttributionControl({compact:true}), "bottom-left");
+  map.addControl(new maplibregl.GeolocateControl({positionOptions:{enableHighAccuracy:true}, trackUserLocation:true}), "bottom-right");
+  let bad = 0; map.on("error", () => { if (++bad === 4 && !map.areTilesLoaded()) say("Mappa non raggiungibile. Controlla la connessione.") });
+  map.on("idle", () => { if (bad) { bad = 0; say("") } });
+  draw(); if (cur) fit(near(cur));
+} catch { say("Questo browser non riesce a mostrare la mappa.") }
+addEventListener("hashchange", start);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("form").hidden) { collect(); cur = events.find(e => cur && e.raw === cur.raw) ?? null; draw() } });
+new ResizeObserver(room).observe($("sheet"));
+}
+</script>
+</body>
+</html>
